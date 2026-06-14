@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transcode Console</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #F7F8F9;
+    --panel: #FFFFFF;
+    --panel-2: #F4F5F7;
+    --line: #DFE1E6;
+    --blue: #0052CC;
+    --blue-light: #E9F2FF;
+    --text: #172B4D;
+    --text-dim: #6B778C;
+    --green: #1F845A;
+    --green-light: #E3FCEF;
+    --red: #C9372C;
+    --red-light: #FFEBE6;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    padding: 32px 16px 80px;
+  }
+
+  .wrap { max-width: 980px; margin: 0 auto; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 20px;
+    align-items: start;
+  }
+  .main-col { min-width: 0; }
+  .side-col { min-width: 0; }
+
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* Header */
+  header { margin-bottom: 28px; }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--blue);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .eyebrow::before {
+    content: '';
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+
+  h1 {
+    font-family: 'Inter', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  header p {
+    color: var(--text-dim);
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.6;
+  }
+  header code {
+    font-family: 'SF Mono', 'Roboto Mono', monospace;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 6px;
+    color: var(--blue);
+    font-size: 12.5px;
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(9, 30, 66, 0.04);
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Signal ladder (signature element) */
+  .ladder { display: flex; flex-direction: column; gap: 8px; }
+
+  .rung {
+    position: relative;
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel-2);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .rung:hover { border-color: #B3BAC5; }
+
+  .rung input[type="checkbox"] {
+    appearance: none;
+    width: 18px; height: 18px;
+    border: 2px solid #B3BAC5;
+    border-radius: 4px;
+    margin: 0;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .rung input[type="checkbox"]:checked {
+    background: var(--blue);
+    border-color: var(--blue);
+  }
+  .rung input[type="checkbox"]:checked::after {
+    content: '';
+    position: absolute;
+    left: 5px; top: 1px;
+    width: 5px; height: 9px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .rung-main { min-width: 0; }
+  .rung-label {
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .rung-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  /* signal bars */
+  .signal {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 24px;
+  }
+  .signal span {
+    width: 5px;
+    background: #DFE1E6;
+    border-radius: 2px;
+    transition: background 0.15s ease;
+  }
+  .rung[data-res="1080p"] .signal span:nth-child(1) { height: 30%; }
+  .rung[data-res="1080p"] .signal span:nth-child(2) { height: 55%; }
+  .rung[data-res="1080p"] .signal span:nth-child(3) { height: 75%; }
+  .rung[data-res="1080p"] .signal span:nth-child(4) { height: 100%; }
+
+  .rung[data-res="720p"] .signal span:nth-child(1) { height: 30%; }
+  .rung[data-res="720p"] .signal span:nth-child(2) { height: 55%; }
+  .rung[data-res="720p"] .signal span:nth-child(3) { height: 75%; }
+  .rung[data-res="720p"] .signal span:nth-child(4) { height: 75%; opacity: 0.4; }
+
+  .rung[data-res="480p"] .signal span:nth-child(1) { height: 30%; }
+  .rung[data-res="480p"] .signal span:nth-child(2) { height: 55%; }
+  .rung[data-res="480p"] .signal span:nth-child(3) { height: 55%; opacity: 0.4; }
+  .rung[data-res="480p"] .signal span:nth-child(4) { height: 55%; opacity: 0.4; }
+
+  .rung:has(input:checked) { border-color: var(--blue); background: var(--blue-light); }
+  .rung:has(input:checked) .signal span { background: var(--blue); }
+
+  /* Quick-select row */
+  .quick-select {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .chip {
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    border-radius: 4px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .chip:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-light); }
+
+  /* Action button */
+  .run-btn {
+    width: 100%;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--blue);
+    border: none;
+    border-radius: 6px;
+    padding: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: background 0.15s ease;
+  }
+  .run-btn:hover:not(:disabled) { background: #0747A6; }
+  .run-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  /* Spinner */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  .run-btn.loading .spinner { display: inline-block; }
+  .run-btn.loading .run-label { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Status / log */
+  .status {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-dim);
+    margin-top: 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .status .ok {
+    color: var(--green);
+    font-weight: 600;
+    background: var(--green-light);
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+  .status .err {
+    color: var(--red);
+    font-weight: 600;
+    background: var(--red-light);
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+
+  /* Timer panel */
+  .timer-panel { display: none; position: sticky; top: 32px; }
+  .timer-panel.visible { display: block; }
+  .timer-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .timer-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel-2);
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .timer-card.active {
+    border-color: var(--blue);
+    background: var(--blue-light);
+  }
+  .timer-card.done {
+    border-color: var(--green);
+    background: var(--green-light);
+  }
+
+  /* Clock face */
+  .clock {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    position: relative;
+  }
+  .clock svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+  .clock-track {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 4;
+  }
+  .clock-progress {
+    fill: none;
+    stroke: var(--text-dim);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 113.1; /* 2*pi*18 */
+    stroke-dashoffset: 113.1;
+    transition: stroke-dashoffset 0.4s linear, stroke 0.2s ease;
+  }
+  .timer-card.active .clock-progress {
+    stroke: var(--blue);
+    animation: clock-sweep 2.4s linear infinite;
+  }
+  .timer-card.done .clock-progress {
+    stroke: var(--green);
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  @keyframes clock-sweep {
+    0% { stroke-dashoffset: 113.1; }
+    50% { stroke-dashoffset: 0; }
+    100% { stroke-dashoffset: 113.1; }
+  }
+  .clock-icon {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+  .timer-card.pending .clock-icon { color: #B3BAC5; }
+  .timer-card.active .clock-icon { color: var(--blue); }
+  .timer-card.done .clock-icon { color: var(--green); }
+
+  .timer-info { flex: 1; min-width: 0; }
+  .timer-card .res-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text);
+    display: block;
+  }
+  .timer-card .res-time {
+    font-family: 'SF Mono', 'Roboto Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    display: block;
+  }
+  .timer-card.active .res-time { color: var(--blue); font-weight: 600; }
+  .timer-card.done .res-time { color: var(--green); font-weight: 600; }
+  .timer-card.pending .res-time { color: #B3BAC5; }
+
+  .timer-summary {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
+  }
+  .timer-summary .label { color: var(--text-dim); }
+  .timer-summary .value {
+    font-family: 'SF Mono', 'Roboto Mono', monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  /* Watch modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 30, 66, 0.54);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-overlay.visible { display: flex; }
+  .modal {
+    background: var(--panel);
+    border-radius: 8px;
+    padding: 20px;
+    max-width: 760px;
+    width: 100%;
+    box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .modal-title {
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--text);
+  }
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    border-radius: 4px;
+    width: 32px; height: 32px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .modal-close:hover { background: var(--red-light); color: var(--red); }
+
+  .modal-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal-tab {
+    font-size: 13px;
+    font-weight: 600;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    padding: 10px 16px;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.15s ease;
+  }
+  .modal-tab:hover { color: var(--text); }
+  .modal-tab.active { color: var(--blue); }
+  .modal-tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0; right: 0;
+    height: 2px;
+    background: var(--blue);
+  }
+  .watch-btn {
+    width: 100%;
+    margin-top: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--blue);
+    background: var(--panel);
+    border: 1px solid var(--blue);
+    border-radius: 6px;
+    padding: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .watch-btn:hover { background: var(--blue-light); }
+  .watch-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .watch-btn .spinner {
+    border: 2px solid rgba(0, 82, 204, 0.25);
+    border-top-color: var(--blue);
+  }
+  .watch-btn.loading .spinner { display: inline-block; }
+  .watch-btn.loading .watch-label { display: none; }
+
+  /* Player */
+  video {
+    width: 100%;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: #091E42;
+    display: block;
+  }
+  .levels {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 10px;
+    line-height: 1.8;
+    font-family: 'SF Mono', 'Roboto Mono', monospace;
+  }
+  .levels .switch { color: var(--blue); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    font-size: 11px;
+    color: #B3BAC5;
+    margin-top: 32px;
+    letter-spacing: 0.05em;
+  }
+
+  @media (max-width: 480px) {
+    h1 { font-size: 24px; }
+    .panel { padding: 16px; }
+    .rung { grid-template-columns: 36px 1fr auto; padding: 12px; }
+    .signal { height: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Local Encoder</div>
+    <h1>Transcode Console</h1>
+    <p>Reads <code>input.mp4</code> from the server directory and encodes the selected rungs to HLS via FFmpeg.</p>
+  </header>
+
+  <div class="layout">
+    <div class="main-col">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Bitrate Ladder</span>
+          <span style="font-weight:400; letter-spacing:0; color:#B3BAC5;">select rungs to encode</span>
+        </div>
+
+        <div class="ladder">
+          <label class="rung" data-res="1080p">
+            <input type="checkbox" value="1080p">
+            <div class="rung-main">
+              <div class="rung-label">1080p</div>
+              <div class="rung-sub">1920×1080 · 5000 kbps · aac 128k</div>
+            </div>
+            <div class="signal"><span></span><span></span><span></span><span></span></div>
+          </label>
+
+          <label class="rung" data-res="720p">
+            <input type="checkbox" value="720p" checked>
+            <div class="rung-main">
+              <div class="rung-label">720p</div>
+              <div class="rung-sub">1280×720 · 2800 kbps · aac 128k</div>
+            </div>
+            <div class="signal"><span></span><span></span><span></span><span style="opacity:.25"></span></div>
+          </label>
+
+          <label class="rung" data-res="480p">
+            <input type="checkbox" value="480p">
+            <div class="rung-main">
+              <div class="rung-label">480p</div>
+              <div class="rung-sub">854×480 · 1400 kbps · aac 96k</div>
+            </div>
+            <div class="signal"><span></span><span></span><span style="opacity:.25"></span><span style="opacity:.25"></span></div>
+          </label>
+        </div>
+
+        <div class="quick-select">
+          <button class="chip" data-action="all">Select all</button>
+          <button class="chip" data-action="none">Clear</button>
+        </div>
+      </div>
+
+      <button class="run-btn" id="runBtn">
+        <span class="spinner"></span>
+        <span class="run-label">Run encode</span>
+      </button>
+
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="side-col">
+      <div class="panel timer-panel" id="timerPanel">
+        <div class="panel-title"><span>Timers</span></div>
+        <div class="timer-list" id="timerList"></div>
+      </div>
+
+      <button class="watch-btn" id="watchBtn" style="display:none;">
+        <span class="spinner"></span>
+        <span class="watch-label">▶ Watch encoded video</span>
+      </button>
+    </div>
+  </div>
+
+  <footer>FFMPEG · LIBX264 · HLS VOD · LOCAL ONLY</footer>
+</div>
+
+<!-- WATCH MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Preview encoded renditions</div>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-tabs" id="modalTabs"></div>
+    <video id="video" controls></video>
+    <div class="levels" id="levels"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script>
+  const runBtn = document.getElementById('runBtn');
+  const statusEl = document.getElementById('status');
+  const video = document.getElementById('video');
+  const levelsEl = document.getElementById('levels');
+  const timerPanel = document.getElementById('timerPanel');
+  const timerList = document.getElementById('timerList');
+  const watchBtn = document.getElementById('watchBtn');
+  const modalOverlay = document.getElementById('modalOverlay');
+  const modalClose = document.getElementById('modalClose');
+  const modalTabs = document.getElementById('modalTabs');
+  let lastEncodedResolutions = []; // e.g. ["1080p", "720p", "480p"], in display order
+  let currentHls = null;
+
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const checked = chip.dataset.action === 'all';
+      document.querySelectorAll('.rung input[type="checkbox"]').forEach(cb => cb.checked = checked);
+    });
+  });
+
+  function formatDuration(seconds) {
+    if (seconds < 60) return `${seconds.toFixed(1)}s`;
+    const m = Math.floor(seconds / 60);
+    const s = Math.round(seconds % 60);
+    return `${m}m ${s}s`;
+  }
+
+  const CLOCK_CIRCUMFERENCE = 113.1; // 2 * pi * 18
+
+  function renderTimers(order, completed, current, currentElapsed) {
+    timerList.innerHTML = '';
+
+    order.forEach(name => {
+      const card = document.createElement('div');
+      let cls = 'timer-card pending';
+      let timeText = 'Queued';
+      let icon = '⏳';
+      let dashoffset = CLOCK_CIRCUMFERENCE;
+
+      if (completed.hasOwnProperty(name)) {
+        cls = 'timer-card done';
+        timeText = formatDuration(completed[name]);
+        icon = '✓';
+        dashoffset = 0;
+      } else if (name === current) {
+        cls = 'timer-card active';
+        timeText = formatDuration(currentElapsed || 0);
+        icon = '';
+      }
+
+      card.className = cls;
+      card.innerHTML = `
+        <div class="clock">
+          <svg viewBox="0 0 44 44">
+            <circle class="clock-track" cx="22" cy="22" r="18"></circle>
+            <circle class="clock-progress" cx="22" cy="22" r="18" style="stroke-dashoffset: ${dashoffset}"></circle>
+          </svg>
+          <div class="clock-icon">${icon}</div>
+        </div>
+        <div class="timer-info">
+          <span class="res-name">${name}</span>
+          <span class="res-time">${timeText}</span>
+        </div>
+      `;
+      timerList.appendChild(card);
+    });
+
+    // Summary row: running total of completed + active
+    const completedTotal = Object.values(completed).reduce((a, b) => a + b, 0);
+    const grandTotal = completedTotal + (currentElapsed || 0);
+
+    let summary = timerList.parentElement.querySelector('.timer-summary');
+    if (!summary) {
+      summary = document.createElement('div');
+      summary.className = 'timer-summary';
+      timerList.parentElement.appendChild(summary);
+    }
+    summary.innerHTML = `<span class="label">Total elapsed</span><span class="value">${formatDuration(grandTotal)}</span>`;
+  }
+
+
+  let pollHandle = null;
+
+  function startPolling(order) {
+    renderTimers(order, {}, null, 0);
+    pollHandle = setInterval(async () => {
+      try {
+        const res = await fetch('/api/progress');
+        const data = await res.json();
+        renderTimers(data.order.length ? data.order : order, data.completed, data.current, data.current_elapsed_seconds);
+      } catch (_) { /* ignore transient poll errors */ }
+    }, 500);
+  }
+
+  function stopPolling() {
+    if (pollHandle) {
+      clearInterval(pollHandle);
+      pollHandle = null;
+    }
+  }
+
+  runBtn.addEventListener('click', async () => {
+    const selected = Array.from(document.querySelectorAll('.rung input[type="checkbox"]:checked'))
+      .map(el => el.value);
+
+    if (selected.length === 0) {
+      statusEl.innerHTML = '<span class="err">Select at least one resolution.</span>';
+      return;
+    }
+
+    runBtn.disabled = true;
+    runBtn.classList.add('loading');
+    watchBtn.style.display = 'none';
+    statusEl.textContent = `Encoding ${selected.join(', ')} — timing each resolution...`;
+    timerPanel.classList.add('visible');
+    startPolling(selected);
+
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resolutions: selected })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        statusEl.innerHTML = '<span class="err">Error: ' + (data.detail?.message || JSON.stringify(data.detail)) + '</span>';
+        return;
+      }
+
+      const completed = {};
+      selected.forEach(name => { completed[name] = data.results[name].elapsed_seconds; });
+      renderTimers(selected, completed, null, 0);
+
+      const timingLines = selected.map(name => {
+        const r = data.results[name];
+        return `${name}: ${formatDuration(r.elapsed_seconds)}`;
+      }).join('\n');
+
+      statusEl.innerHTML =
+        '<span class="ok">Done.</span> Encoded: ' + selected.join(', ') +
+        '\n\n' + timingLines +
+        '\n\nTotal: ' + formatDuration(data.total_elapsed_seconds);
+
+      const ORDER = ["1080p", "720p", "480p"];
+      lastEncodedResolutions = ORDER.filter(r => selected.includes(r));
+      watchBtn.style.display = 'flex';
+
+    } catch (err) {
+      statusEl.innerHTML = '<span class="err">Request failed: ' + err.message + '</span>';
+    } finally {
+      stopPolling();
+      runBtn.disabled = false;
+      runBtn.classList.remove('loading');
+    }
+  });
+
+  watchBtn.addEventListener('click', () => {
+    if (lastEncodedResolutions.length === 0) return;
+
+    watchBtn.disabled = true;
+    watchBtn.classList.add('loading');
+    watchBtn.querySelector('.watch-label').textContent = 'Reconstructing adaptive stream...';
+
+    // Brief delay so the "reconstructing" state is perceptible — the actual
+    // work is just hls.js fetching the rendition playlist and first segment.
+    setTimeout(() => {
+      openModal();
+      watchBtn.disabled = false;
+      watchBtn.classList.remove('loading');
+      watchBtn.querySelector('.watch-label').textContent = '▶ Watch encoded video';
+    }, 400);
+  });
+
+  function openModal() {
+    modalTabs.innerHTML = '';
+    lastEncodedResolutions.forEach((res, idx) => {
+      const tab = document.createElement('button');
+      tab.className = 'modal-tab' + (idx === 0 ? ' active' : '');
+      tab.textContent = res;
+      tab.dataset.res = res;
+      tab.addEventListener('click', () => switchTab(res));
+      modalTabs.appendChild(tab);
+    });
+
+    modalOverlay.classList.add('visible');
+    switchTab(lastEncodedResolutions[0]);
+  }
+
+  function switchTab(res) {
+    document.querySelectorAll('.modal-tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.res === res);
+    });
+    loadPlayer(`/output/${res}/index.m3u8`);
+  }
+
+  function closeModal() {
+    modalOverlay.classList.remove('visible');
+    video.pause();
+    if (currentHls) {
+      currentHls.destroy();
+      currentHls = null;
+    }
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  modalClose.addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalOverlay.classList.contains('visible')) closeModal();
+  });
+
+  function loadPlayer(src) {
+    levelsEl.textContent = '';
+
+    if (currentHls) {
+      currentHls.destroy();
+      currentHls = null;
+    }
+
+    if (Hls.isSupported()) {
+      const hls = new Hls();
+      currentHls = hls;
+      hls.loadSource(src);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+        if (data.levels && data.levels.length > 1) {
+          levelsEl.textContent = 'Levels: ' +
+            data.levels.map(l => `${l.width}x${l.height} @ ${Math.round(l.bitrate / 1000)}kbps`).join('  ·  ');
+        } else if (data.levels && data.levels.length === 1) {
+          const l = data.levels[0];
+          levelsEl.textContent = `${l.width}x${l.height} @ ${Math.round(l.bitrate / 1000)}kbps`;
+        } else {
+          levelsEl.textContent = '';
+        }
+        video.play().catch(() => {});
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = src;
+      video.play().catch(() => {});
+    }
+  }
+</script>
+</body>
+</html>

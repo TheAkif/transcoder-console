@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>HLS Adaptive Bitrate Test</title>
+</head>
+<body>
+  <h2>ApniTube FFmpeg HLS Test</h2>
+  <video id="video" controls width="800"></video>
+  <div id="info" style="font-family: monospace; margin-top: 10px;"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script>
+    const video = document.getElementById('video');
+    const info = document.getElementById('info');
+    const src = 'output/master.m3u8';
+
+    if (Hls.isSupported()) {
+      const hls = new Hls();
+      hls.loadSource(src);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+        info.innerHTML = 'Levels available: ' +
+          data.levels.map(l => `${l.width}x${l.height} @ ${Math.round(l.bitrate/1000)}kbps`).join(', ');
+      });
+
+      hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
+        const level = hls.levels[data.level];
+        info.innerHTML += `<br>Switched to: ${level.width}x${level.height} @ ${Math.round(level.bitrate/1000)}kbps`;
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      // Safari native HLS support
+      video.src = src;
+    }
+  </script>
+</body>
+</html>

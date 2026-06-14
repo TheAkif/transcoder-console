@@ -1,0 +1,19 @@
+# Input/output media (large, generated, or user-provided)
+input.mp4
+output/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

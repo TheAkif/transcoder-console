@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>transcode // local_encoder</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0A0A0A;
+    --panel: #0F0F0F;
+    --panel-2: #141414;
+    --line: #2A2A2A;
+    --blue: #4A9E5C;
+    --blue-light: rgba(74, 158, 92, 0.12);
+    --text: #C8E6C9;
+    --text-dim: #5A8763;
+    --green: #4A9E5C;
+    --green-light: rgba(74, 158, 92, 0.12);
+    --red: #C25450;
+    --red-light: rgba(194, 84, 80, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', 'SF Mono', monospace;
+    min-height: 100vh;
+    padding: 32px 16px 80px;
+  }
+
+  .wrap { max-width: 980px; margin: 0 auto; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 20px;
+    align-items: start;
+  }
+  .main-col { min-width: 0; }
+  .side-col { min-width: 0; }
+
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* Header */
+  header { margin-bottom: 28px; }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .eyebrow::before {
+    content: '';
+    width: 8px; height: 8px;
+    border-radius: 0;
+    background: var(--green);
+    animation: blink-dot 1.4s steps(1) infinite;
+  }
+  @keyframes blink-dot { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0.2; } }
+
+  h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    margin: 0 0 6px;
+    letter-spacing: 0;
+    color: var(--text);
+  }
+  h1::before { content: '$ '; color: var(--text-dim); }
+  h1::after {
+    content: '_';
+    animation: blink-cursor 1s steps(1) infinite;
+  }
+  @keyframes blink-cursor { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+
+  header p {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin: 0;
+    line-height: 1.6;
+  }
+  header p::before { content: '# '; }
+  header code {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    padding: 1px 6px;
+    color: var(--green);
+    font-size: 12.5px;
+  }
+
+  /* Panel - terminal window */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .panel-body { padding: 20px; }
+  .panel-titlebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+  .panel-titlebar .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--line);
+  }
+  .panel-titlebar .dot:nth-child(1) { background: #C25450; }
+  .panel-titlebar .dot:nth-child(2) { background: #8A8A4A; }
+  .panel-titlebar .dot:nth-child(3) { background: #4A9E5C; }
+  .panel-titlebar .titlebar-label {
+    margin-left: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-title::before { content: '// '; color: var(--green); }
+
+  /* Signal ladder (signature element) */
+  .ladder { display: flex; flex-direction: column; gap: 8px; }
+
+  .rung {
+    position: relative;
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--panel-2);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .rung:hover { border-color: var(--text-dim); }
+
+  .rung input[type="checkbox"] {
+    appearance: none;
+    width: 18px; height: 18px;
+    border: 1px solid var(--text-dim);
+    border-radius: 0;
+    margin: 0;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    background: var(--bg);
+  }
+  .rung input[type="checkbox"]:checked {
+    background: var(--bg);
+    border-color: var(--green);
+  }
+  .rung input[type="checkbox"]:checked::after {
+    content: 'x';
+    position: absolute;
+    left: 3px; top: -3px;
+    font-size: 14px;
+    color: var(--green);
+    font-weight: 700;
+  }
+
+  .rung-main { min-width: 0; }
+  .rung-label {
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .rung-label::before { content: '> '; color: var(--green); }
+  .rung-sub {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  /* signal bars */
+  .signal {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 24px;
+  }
+  .signal span {
+    width: 5px;
+    background: var(--line);
+    border-radius: 0;
+    transition: background 0.15s ease;
+  }
+  .rung[data-res="1080p"] .signal span:nth-child(1) { height: 30%; }
+  .rung[data-res="1080p"] .signal span:nth-child(2) { height: 55%; }
+  .rung[data-res="1080p"] .signal span:nth-child(3) { height: 75%; }
+  .rung[data-res="1080p"] .signal span:nth-child(4) { height: 100%; }
+
+  .rung[data-res="720p"] .signal span:nth-child(1) { height: 30%; }
+  .rung[data-res="720p"] .signal span:nth-child(2) { height: 55%; }
+  .rung[data-res="720p"] .signal span:nth-child(3) { height: 75%; }
+  .rung[data-res="720p"] .signal span:nth-child(4) { height: 75%; opacity: 0.4; }
+
+  .rung[data-res="480p"] .signal span:nth-child(1) { height: 30%; }
+  .rung[data-res="480p"] .signal span:nth-child(2) { height: 55%; }
+  .rung[data-res="480p"] .signal span:nth-child(3) { height: 55%; opacity: 0.4; }
+  .rung[data-res="480p"] .signal span:nth-child(4) { height: 55%; opacity: 0.4; }
+
+  .rung:has(input:checked) { border-color: var(--green); background: var(--blue-light); }
+  .rung:has(input:checked) .signal span { background: var(--green); }
+
+  /* Quick-select row */
+  .quick-select {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .chip {
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    border-radius: 0;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .chip::before { content: '--'; }
+  .chip:hover { border-color: var(--green); color: var(--green); background: var(--blue-light); }
+
+  /* Action button */
+  .run-btn {
+    width: 100%;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--bg);
+    background: var(--green);
+    border: none;
+    border-radius: 0;
+    padding: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: background 0.15s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .run-btn::before { content: './run '; opacity: 0.6; }
+  .run-btn:hover:not(:disabled) { background: #5DBE71; }
+  .run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Spinner */
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(10,10,10,0.25);
+    border-top-color: var(--bg);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  .run-btn.loading .spinner { display: inline-block; }
+  .run-btn.loading .run-label { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Status / log */
+  .status {
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--text-dim);
+    margin-top: 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .status .ok {
+    color: var(--green);
+    font-weight: 700;
+    background: var(--green-light);
+    border-radius: 0;
+    padding: 2px 6px;
+  }
+  .status .ok::before { content: '[OK] '; }
+  .status .err {
+    color: var(--red);
+    font-weight: 700;
+    background: var(--red-light);
+    border-radius: 0;
+    padding: 2px 6px;
+  }
+  .status .err::before { content: '[FAIL] '; }
+
+  /* Timer panel - build log style */
+  .timer-panel { display: none; position: sticky; top: 32px; }
+  .timer-panel.visible { display: block; }
+  .timer-list { display: flex; flex-direction: column; gap: 6px; }
+
+  .timer-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--panel-2);
+    transition: border-color 0.2s ease, background 0.2s ease;
+    font-size: 12px;
+  }
+  .timer-card.active {
+    border-color: var(--green);
+    background: var(--blue-light);
+  }
+  .timer-card.done {
+    border-color: var(--line);
+    background: var(--panel-2);
+  }
+
+  /* Clock face - repurposed as small status indicator, SVG hidden */
+  .clock {
+    flex-shrink: 0;
+    width: 28px;
+    height: 16px;
+    position: relative;
+  }
+  .clock svg { display: none; }
+  .clock-track, .clock-progress { display: none; }
+  .clock-icon {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .timer-card.pending .clock-icon { color: var(--text-dim); }
+  .timer-card.active .clock-icon { color: var(--green); animation: blink-cursor 0.8s steps(1) infinite; }
+  .timer-card.done .clock-icon { color: var(--green); }
+
+  .timer-info { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .timer-card .res-name {
+    font-weight: 500;
+    font-size: 12.5px;
+    color: var(--text);
+    display: block;
+  }
+  .timer-card .res-name::before { content: '$ '; color: var(--text-dim); }
+  .timer-card .res-time {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 0;
+    display: block;
+    flex-shrink: 0;
+  }
+  .timer-card.active .res-time { color: var(--green); font-weight: 700; }
+  .timer-card.done .res-time { color: var(--green); font-weight: 500; }
+  .timer-card.pending .res-time { color: var(--text-dim); }
+
+  .timer-summary {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12px;
+  }
+  .timer-summary .label { color: var(--text-dim); }
+  .timer-summary .label::before { content: '$ total_time '; }
+  .timer-summary .value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--green);
+  }
+
+  /* Watch modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-overlay.visible { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0;
+    max-width: 760px;
+    width: 100%;
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+  .modal-title {
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+  .modal-title::before { content: '/ '; color: var(--green); }
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    border-radius: 0;
+    width: 28px; height: 28px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .modal-close:hover { background: var(--red-light); color: var(--red); }
+
+  .modal-body { padding: 16px; }
+
+  .modal-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal-tab {
+    font-size: 12px;
+    font-weight: 500;
+    background: none;
+    border: none;
+    border-right: 1px solid var(--line);
+    color: var(--text-dim);
+    padding: 8px 16px;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.15s ease;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .modal-tab::before { content: '['; }
+  .modal-tab::after { content: ']'; }
+  .modal-tab:hover { color: var(--text); }
+  .modal-tab.active { color: var(--green); background: var(--blue-light); }
+  .watch-btn {
+    width: 100%;
+    margin-top: 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--green);
+    background: var(--panel-2);
+    border: 1px solid var(--green);
+    border-radius: 0;
+    padding: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .watch-btn::before { content: '> '; opacity: 0.6; }
+  .watch-btn:hover { background: var(--blue-light); }
+  .watch-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .watch-btn .spinner {
+    border: 2px solid rgba(74, 158, 92, 0.25);
+    border-top-color: var(--green);
+  }
+  .watch-btn.loading .spinner { display: inline-block; }
+  .watch-btn.loading .watch-label { display: none; }
+
+  /* Player */
+  video {
+    width: 100%;
+    border-radius: 0;
+    border: 1px solid var(--line);
+    background: #000;
+    display: block;
+  }
+  .levels {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-top: 10px;
+    line-height: 1.8;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .levels::before { content: '$ '; color: var(--green); }
+  .levels .switch { color: var(--green); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 32px;
+    letter-spacing: 0.1em;
+  }
+  footer::before { content: '# '; }
+
+  @media (max-width: 480px) {
+    h1 { font-size: 22px; }
+    .panel-body { padding: 16px; }
+    .rung { grid-template-columns: 24px 1fr auto; padding: 12px; }
+    .signal { height: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">local_encoder</div>
+    <h1>transcode</h1>
+    <p>reads <code>input.mp4</code> from cwd, pipes selected rungs through ffmpeg -&gt; hls</p>
+  </header>
+
+  <div class="layout">
+    <div class="main-col">
+      <div class="panel">
+        <div class="panel-titlebar">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="titlebar-label">ladder.sh</span>
+        </div>
+        <div class="panel-body">
+        <div class="panel-title">
+          <span>bitrate_ladder</span>
+          <span style="font-weight:400; letter-spacing:0; color:var(--text-dim); font-size: 11px;">select rungs</span>
+        </div>
+
+        <div class="ladder">
+          <label class="rung" data-res="1080p">
+            <input type="checkbox" value="1080p">
+            <div class="rung-main">
+              <div class="rung-label">1080p</div>
+              <div class="rung-sub">1920×1080 · 5000 kbps · aac 128k</div>
+            </div>
+            <div class="signal"><span></span><span></span><span></span><span></span></div>
+          </label>
+
+          <label class="rung" data-res="720p">
+            <input type="checkbox" value="720p" checked>
+            <div class="rung-main">
+              <div class="rung-label">720p</div>
+              <div class="rung-sub">1280×720 · 2800 kbps · aac 128k</div>
+            </div>
+            <div class="signal"><span></span><span></span><span></span><span style="opacity:.25"></span></div>
+          </label>
+
+          <label class="rung" data-res="480p">
+            <input type="checkbox" value="480p">
+            <div class="rung-main">
+              <div class="rung-label">480p</div>
+              <div class="rung-sub">854×480 · 1400 kbps · aac 96k</div>
+            </div>
+            <div class="signal"><span></span><span></span><span style="opacity:.25"></span><span style="opacity:.25"></span></div>
+          </label>
+        </div>
+
+        <div class="quick-select">
+          <button class="chip" data-action="all">select all</button>
+          <button class="chip" data-action="none">clear</button>
+        </div>
+        </div>
+      </div>
+
+      <button class="run-btn" id="runBtn">
+        <span class="spinner"></span>
+        <span class="run-label">encode</span>
+      </button>
+
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="side-col">
+      <div class="panel timer-panel" id="timerPanel">
+        <div class="panel-titlebar">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="titlebar-label">build.log</span>
+        </div>
+        <div class="panel-body">
+        <div class="panel-title"><span>job_status</span></div>
+        <div class="timer-list" id="timerList"></div>
+        </div>
+      </div>
+
+      <button class="watch-btn" id="watchBtn" style="display:none;">
+        <span class="spinner"></span>
+        <span class="watch-label">play_output --select</span>
+      </button>
+    </div>
+  </div>
+
+  <footer>ffmpeg / libx264 / hls-vod / local-only</footer>
+</div>
+
+<!-- WATCH MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">output_preview</div>
+      <button class="modal-close" id="modalClose">x</button>
+    </div>
+    <div class="modal-body">
+    <div class="modal-tabs" id="modalTabs"></div>
+    <video id="video" controls></video>
+    <div class="levels" id="levels"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script>
+  const runBtn = document.getElementById('runBtn');
+  const statusEl = document.getElementById('status');
+  const video = document.getElementById('video');
+  const levelsEl = document.getElementById('levels');
+  const timerPanel = document.getElementById('timerPanel');
+  const timerList = document.getElementById('timerList');
+  const watchBtn = document.getElementById('watchBtn');
+  const modalOverlay = document.getElementById('modalOverlay');
+  const modalClose = document.getElementById('modalClose');
+  const modalTabs = document.getElementById('modalTabs');
+  let lastEncodedResolutions = []; // e.g. ["1080p", "720p", "480p"], in display order
+  let currentHls = null;
+
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const checked = chip.dataset.action === 'all';
+      document.querySelectorAll('.rung input[type="checkbox"]').forEach(cb => cb.checked = checked);
+    });
+  });
+
+  function formatDuration(seconds) {
+    if (seconds < 60) return `${seconds.toFixed(1)}s`;
+    const m = Math.floor(seconds / 60);
+    const s = Math.round(seconds % 60);
+    return `${m}m ${s}s`;
+  }
+
+  const CLOCK_CIRCUMFERENCE = 113.1; // 2 * pi * 18
+
+  function renderTimers(order, completed, current, currentElapsed) {
+    timerList.innerHTML = '';
+
+    order.forEach(name => {
+      const card = document.createElement('div');
+      let cls = 'timer-card pending';
+      let timeText = 'queued';
+      let icon = '[ ]';
+      let dashoffset = CLOCK_CIRCUMFERENCE;
+
+      if (completed.hasOwnProperty(name)) {
+        cls = 'timer-card done';
+        timeText = formatDuration(completed[name]);
+        icon = '[x]';
+        dashoffset = 0;
+      } else if (name === current) {
+        cls = 'timer-card active';
+        timeText = formatDuration(currentElapsed || 0);
+        icon = '[~]';
+      }
+
+      card.className = cls;
+      card.innerHTML = `
+        <div class="clock">
+          <svg viewBox="0 0 44 44">
+            <circle class="clock-track" cx="22" cy="22" r="18"></circle>
+            <circle class="clock-progress" cx="22" cy="22" r="18" style="stroke-dashoffset: ${dashoffset}"></circle>
+          </svg>
+          <div class="clock-icon">${icon}</div>
+        </div>
+        <div class="timer-info">
+          <span class="res-name">${name}</span>
+          <span class="res-time">${timeText}</span>
+        </div>
+      `;
+      timerList.appendChild(card);
+    });
+
+    // Summary row: running total of completed + active
+    const completedTotal = Object.values(completed).reduce((a, b) => a + b, 0);
+    const grandTotal = completedTotal + (currentElapsed || 0);
+
+    let summary = timerList.parentElement.querySelector('.timer-summary');
+    if (!summary) {
+      summary = document.createElement('div');
+      summary.className = 'timer-summary';
+      timerList.parentElement.appendChild(summary);
+    }
+    summary.innerHTML = `<span class="label">Total elapsed</span><span class="value">${formatDuration(grandTotal)}</span>`;
+  }
+
+
+  let pollHandle = null;
+
+  function startPolling(order) {
+    renderTimers(order, {}, null, 0);
+    pollHandle = setInterval(async () => {
+      try {
+        const res = await fetch('/api/progress');
+        const data = await res.json();
+        renderTimers(data.order.length ? data.order : order, data.completed, data.current, data.current_elapsed_seconds);
+      } catch (_) { /* ignore transient poll errors */ }
+    }, 500);
+  }
+
+  function stopPolling() {
+    if (pollHandle) {
+      clearInterval(pollHandle);
+      pollHandle = null;
+    }
+  }
+
+  runBtn.addEventListener('click', async () => {
+    const selected = Array.from(document.querySelectorAll('.rung input[type="checkbox"]:checked'))
+      .map(el => el.value);
+
+    if (selected.length === 0) {
+      statusEl.innerHTML = '<span class="err">Select at least one resolution.</span>';
+      return;
+    }
+
+    runBtn.disabled = true;
+    runBtn.classList.add('loading');
+    watchBtn.style.display = 'none';
+    statusEl.textContent = `Encoding ${selected.join(', ')} — timing each resolution...`;
+    timerPanel.classList.add('visible');
+    startPolling(selected);
+
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resolutions: selected })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        statusEl.innerHTML = '<span class="err">Error: ' + (data.detail?.message || JSON.stringify(data.detail)) + '</span>';
+        return;
+      }
+
+      const completed = {};
+      selected.forEach(name => { completed[name] = data.results[name].elapsed_seconds; });
+      renderTimers(selected, completed, null, 0);
+
+      const timingLines = selected.map(name => {
+        const r = data.results[name];
+        return `${name}: ${formatDuration(r.elapsed_seconds)}`;
+      }).join('\n');
+
+      statusEl.innerHTML =
+        '<span class="ok">Done.</span> Encoded: ' + selected.join(', ') +
+        '\n\n' + timingLines +
+        '\n\nTotal: ' + formatDuration(data.total_elapsed_seconds);
+
+      const ORDER = ["1080p", "720p", "480p"];
+      lastEncodedResolutions = ORDER.filter(r => selected.includes(r));
+      watchBtn.style.display = 'flex';
+
+    } catch (err) {
+      statusEl.innerHTML = '<span class="err">Request failed: ' + err.message + '</span>';
+    } finally {
+      stopPolling();
+      runBtn.disabled = false;
+      runBtn.classList.remove('loading');
+    }
+  });
+
+  watchBtn.addEventListener('click', () => {
+    if (lastEncodedResolutions.length === 0) return;
+
+    watchBtn.disabled = true;
+    watchBtn.classList.add('loading');
+    watchBtn.querySelector('.watch-label').textContent = 'mounting hls playlist...';
+
+    // Brief delay so the "reconstructing" state is perceptible — the actual
+    // work is just hls.js fetching the rendition playlist and first segment.
+    setTimeout(() => {
+      openModal();
+      watchBtn.disabled = false;
+      watchBtn.classList.remove('loading');
+      watchBtn.querySelector('.watch-label').textContent = 'play_output --select';
+    }, 400);
+  });
+
+  function openModal() {
+    modalTabs.innerHTML = '';
+    lastEncodedResolutions.forEach((res, idx) => {
+      const tab = document.createElement('button');
+      tab.className = 'modal-tab' + (idx === 0 ? ' active' : '');
+      tab.textContent = res;
+      tab.dataset.res = res;
+      tab.addEventListener('click', () => switchTab(res));
+      modalTabs.appendChild(tab);
+    });
+
+    modalOverlay.classList.add('visible');
+    switchTab(lastEncodedResolutions[0]);
+  }
+
+  function switchTab(res) {
+    document.querySelectorAll('.modal-tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.res === res);
+    });
+    loadPlayer(`/output/${res}/index.m3u8`);
+  }
+
+  function closeModal() {
+    modalOverlay.classList.remove('visible');
+    video.pause();
+    if (currentHls) {
+      currentHls.destroy();
+      currentHls = null;
+    }
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  modalClose.addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalOverlay.classList.contains('visible')) closeModal();
+  });
+
+  function loadPlayer(src) {
+    levelsEl.textContent = '';
+
+    if (currentHls) {
+      currentHls.destroy();
+      currentHls = null;
+    }
+
+    if (Hls.isSupported()) {
+      const hls = new Hls();
+      currentHls = hls;
+      hls.loadSource(src);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+        if (data.levels && data.levels.length > 1) {
+          levelsEl.textContent = 'Levels: ' +
+            data.levels.map(l => `${l.width}x${l.height} @ ${Math.round(l.bitrate / 1000)}kbps`).join('  ·  ');
+        } else if (data.levels && data.levels.length === 1) {
+          const l = data.levels[0];
+          levelsEl.textContent = `${l.width}x${l.height} @ ${Math.round(l.bitrate / 1000)}kbps`;
+        } else {
+          levelsEl.textContent = '';
+        }
+        video.play().catch(() => {});
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = src;
+      video.play().catch(() => {});
+    }
+  }
+</script>
+</body>
+</html>
