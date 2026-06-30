@@ -1,0 +1,8 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./input.mp4:/app/input.mp4
+      - ./output:/app/output
